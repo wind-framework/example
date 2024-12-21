@@ -7,5 +7,6 @@ return [
     \Wind\Process\Component::class,
     \Wind\Collector\Component::class,
 	\Wind\Task\Component::class,
+    \Wind\Crontab\Component::class,
     \Wind\Eloquent\Component::class
 ];

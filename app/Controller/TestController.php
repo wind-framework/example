@@ -12,6 +12,7 @@ use Amp\Http\Tunnel\Http1TunnelConnector;
 use App\Helper\Invoker;
 use App\Job\TestJob;
 use App\Job\TimeoutJob;
+use App\Middleware\CorsMiddleware;
 use App\Task\TestTask;
 use Wind\Base\Config;
 use Wind\Log\LogFactory;
@@ -30,6 +31,9 @@ use Wind\Web\Annotation\Post;
 use Wind\Web\Request as WebRequest;
 use Wind\Web\RequestInterface;
 use Wind\Web\Response;
+use Wind\Web\ServerSentEventsResponse;
+use Wind\Web\Stream\ByteStream;
+use Wind\Web\Stream\IterableStream;
 use Workerman\Protocols\Http\Request;
 use Workerman\Timer;
 
@@ -88,19 +92,26 @@ class TestController extends \Wind\Web\Controller
 
     public function taskCall()
     {
-        self::ex();
+        // self::ex();
 
         // $a = Task::execute(self::class.'::'.'ex');
 
-        // $a = compute([TestTask::class, 'abc']);
+        $a = compute([TestTask::class, 'abc']);
 
-        // return $a;
+        return $a;
     }
 
-    public function request(Request $req, $id, ContainerInterface $container, CacheInterface $cache)
+    #[Get('/test/cache')]
+    public function cache(CacheInterface $cache)
     {
-        $hello = $container->get(Config::class)->get('components')[0];
-        return 'Request, id=' . $id . ', name=' . $req->get('name') . (yield $cache->get('abc', 'def')) . $hello;
+        $lastTime = $cache->get('last_time');
+
+        if ($lastTime === null) {
+            $cache->set('last_time', date('Y-m-d H:i:s'), 5);
+            $lastTime = $cache->get('last_time');
+        }
+
+        return $lastTime;
     }
 
     public function queue(QueueFactory $factory)
@@ -111,14 +122,14 @@ class TestController extends \Wind\Web\Controller
         $job = new TestJob('Hello World [Low Priority] ' . date('Y-m-d H:i:s'));
         $ret[] = $queue->put($job, 2, Queue::PRI_LOW);
 
-        $job = new TestJob('Hello World [Normal Priority] ' . date('Y-m-d H:i:s'));
-        $ret[] = $queue->put($job);
+        // $job = new TestJob('Hello World [Normal Priority] ' . date('Y-m-d H:i:s'));
+        // $ret[] = $queue->put($job);
 
-        $job = new TestJob('Hello World [High Priority] ' . date('Y-m-d H:i:s'));
-        $ret[] = $queue->put($job, 2, Queue::PRI_HIGH);
+        // $job = new TestJob('Hello World [High Priority] ' . date('Y-m-d H:i:s'));
+        // $ret[] = $queue->put($job, 2, Queue::PRI_HIGH);
 
-        $job = new TimeoutJob();
-        $ret[] = $queue->put($job);
+        // $job = new TimeoutJob();
+        // $ret[] = $queue->put($job);
 
         return json_encode($ret);
     }
@@ -255,6 +266,79 @@ class TestController extends \Wind\Web\Controller
         $contextName = $invoker->getContextName();
 
         return "Request context 2 get user id is: $userId, context name is: $contextName.\n";
+    }
+
+    public function authentication()
+    {
+        $userId = Context::getOrDefault('auth_user_id', 0);
+        $userLoginFrom = Context::getOrDefault('auth_user_from', '');
+
+        return compact('userId', 'userLoginFrom');
+    }
+
+    #[Get('/test/sse', [CorsMiddleware::class])]
+    public function sse()
+    {
+        $response = new ServerSentEventsResponse(idleTimeout: 0);
+
+        async(function() use ($response) {
+            try {
+                for ($i = 0; $i < 10; $i++) {
+                    if ($response->isWritable()) {
+                        echo "write\n";
+                        $response->send("Hello World\n$i", id: uniqid());
+                        delay(0.5);
+                    } else {
+                        break;
+                    }
+                }
+            } finally {
+                $response->end();
+            }
+        });
+
+        return $response;
+    }
+
+    #[Get('/test/streamed')]
+    public function streamed()
+    {
+        $iterable = (function() {
+            foreach (range(0, 100) as $num) {
+                yield str_repeat((string)$num, 10)."\r\n";
+                delay(0.02);
+            }
+        })();
+
+        $stream = new IterableStream($iterable);
+
+        return Response::chunked($stream);
+    }
+
+    #[Get('/test/chunked')]
+    public function chunked()
+    {
+        $stream = new ByteStream(idleTimeout: 5);
+
+        async(function() use ($stream) {
+            try {
+                foreach (range(0, 100) as $num) {
+                    if ($stream->isWritable()) {
+                        echo "write\n";
+                        $stream->write(str_repeat((string)$num, 10)."\r\n");
+                        delay(0.02);
+                    } else {
+                        break;
+                    }
+                }
+            } finally {
+                $stream->end();
+            }
+        });
+
+        delay(0.1);
+
+        return Response::chunked($stream);
     }
 
 }

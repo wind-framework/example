@@ -96,4 +96,9 @@ class IndexController extends Controller
         return \PhpInfoCliParser\Parser::render();
     }
 
+    public function preflight()
+    {
+        return '';
+    }
+
 }

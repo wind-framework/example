@@ -25,5 +25,11 @@ return [
         'rule' => '*/2 * * * *',
         'execute' => [App\Task\TestTask::class, 'query'],
         'desc' => '执行ABC测试每隔2分钟'
+    ],
+    'CommandTask1' => [
+        'enable' => true,
+        'rule' => '* * * * *',
+        'command' => 'user:info',
+        'desc' => '命令计算任务测试'
     ]
 ];

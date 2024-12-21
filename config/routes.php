@@ -11,6 +11,12 @@
  *    - middlewares
  *    - handler
  */
+
+use App\Middleware\AuthenticationMiddleware;
+use App\Middleware\CorsMiddleware;
+use App\Middleware\JwtMiddleware;
+use Wind\Web\Middleware\JsonMiddleware;
+
 return [
     //app group
     [
@@ -40,7 +46,7 @@ return [
             //test group (group can also have a key name)
             'g1' => [
                 'prefix' => '/test',
-                'middlewares' => [\App\Middleware\TestMiddleware::class],
+                'middlewares' => [CorsMiddleware::class, JsonMiddleware::class, JwtMiddleware::class],
                 'routes' => [
                     'get task' => 'TestController::taskCall',
                     'get client-ip' => [
@@ -62,13 +68,28 @@ return [
 
                     'get /redis/get' => 'RedisController::get',
                     'get /redis/transaction' => 'RedisController::transaction',
-                    'get /redis/eval' => 'RedisController::script'
+                    'get /redis/eval' => 'RedisController::script',
+                    'get /redis/reconnect' => 'RedisController::reconnect',
+                    'get /validator/validate' => 'WebValidatorController::validate'
                 ]
             ],
             //g2 group
             [
-                'prefix' => 'g2'
+                'prefix' => '/test',
+                'middlewares' => [JwtMiddleware::class, AuthenticationMiddleware::class],
+                'routes' => [
+                    'get authentication' => 'TestController::authentication',
+                ]
             ]
+        ]
+    ],
+
+    //Cors Preflight
+    [
+        'namespace' => 'App\Controller',
+        'middlewares' => [CorsMiddleware::class],
+        'routes' => [
+            'options /{any:.*}' => 'IndexController::preflight'
         ]
     ],
 

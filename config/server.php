@@ -7,7 +7,7 @@ return [
      * 支持参数：
      * listen: 监听配置，指定 IP与端口，如 127.0.0.1:8080
      * worker_num: 工作进程数量，默认为 1
-     * type: 服务器类型，目前仅支持 http
+     * type: 服务器类型，目前支持 http, websocket
      * reuse_port: 端口复用开关，默认为 false
      */
     'servers' => [
@@ -16,7 +16,7 @@ return [
          */
         [
             'type' => 'http',
-            'listen' => '0.0.0.0:2346',
+            'listen' => '0.0.0.0:8080',
             'worker_num' => 2,
             'reuse_port' => false
         ],
@@ -25,7 +25,7 @@ return [
          */
         [
             'type' => 'websocket',
-            'listen' => '0.0.0.0:2347',
+            'listen' => '0.0.0.0:8888',
             'on_start' => '\App\Controller\WebSocketController::onWorkerStart',
             'on_stop' => '\App\Controller\WebSocketController::onWorkerStop'
         ]
@@ -60,5 +60,5 @@ return [
      * 服务器会对输出的数组等进行默认 JSON 转换输出，此选项设定默认 JSON 转换时的选项。
      * 参考 json_encode() 函数
      */
-    'json_options' => JSON_UNESCAPED_UNICODE
+    'json_options' => JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE
 ];
